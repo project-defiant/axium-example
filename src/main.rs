@@ -1,5 +1,8 @@
 #![allow(unused)]
 
+use crate::model::ModelController;
+use crate::routes_login::routes;
+
 pub use self::error::{Error, Result};
 pub use self::web::routes_login;
 use axum::Router;
@@ -15,13 +18,16 @@ use std::option::Option;
 use tower_cookies::{Cookie, CookieManagerLayer};
 use tower_http::services::ServeDir;
 mod error;
+mod model;
 mod web;
 
 #[tokio::main()]
-async fn main() {
+async fn main() -> Result<()> {
+    let mc = ModelController::new().await?;
     let routes_all = Router::new()
         .merge(routes_hello())
         .merge(routes_login::routes())
+        .nest("/api", web::routes_tickets::route(mc.clone()))
         .layer(middleware::map_response(main_response_mapper))
         .layer(CookieManagerLayer::new())
         .fallback_service(routes_static());
@@ -32,6 +38,7 @@ async fn main() {
         .unwrap();
     println!("Listening on http://{}", listener.local_addr().unwrap());
     axum::serve(listener, routes_all).await.unwrap();
+    Ok(())
     // endregion: start server
 }
 
