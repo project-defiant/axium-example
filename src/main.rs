@@ -1,20 +1,29 @@
 #![allow(unused)]
 
+pub use self::error::{Error, Result};
+pub use self::web::routes_login;
 use axum::Router;
 use axum::extract::Path;
 use axum::extract::Query;
-use axum::response::{Html, IntoResponse};
+use axum::middleware;
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::routing::get_service;
 use serde::Deserialize;
 use std::net::SocketAddr;
 use std::option::Option;
+use tower_cookies::{Cookie, CookieManagerLayer};
 use tower_http::services::ServeDir;
+mod error;
+mod web;
 
 #[tokio::main()]
 async fn main() {
     let routes_all = Router::new()
         .merge(routes_hello())
+        .merge(routes_login::routes())
+        .layer(middleware::map_response(main_response_mapper))
+        .layer(CookieManagerLayer::new())
         .fallback_service(routes_static());
 
     // region: start server
@@ -24,6 +33,13 @@ async fn main() {
     println!("Listening on http://{}", listener.local_addr().unwrap());
     axum::serve(listener, routes_all).await.unwrap();
     // endregion: start server
+}
+
+async fn main_response_mapper(res: Response) -> Response {
+    println!("->> {:<12} - RESPONSE_MAPPER - {res:?}", "MAPPER");
+
+    println!();
+    res
 }
 
 fn routes_hello() -> Router {
